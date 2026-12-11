@@ -63,8 +63,7 @@
             label2.Name = "label2";
             label2.Size = new Size(443, 30);
             label2.TabIndex = 4;
-            label2.Text = "Requires Fallout1 and 2 installed, not included.";
-            label2.Click += label2_Click;
+            label2.Text = "Requires Fallout 2 installed, not included.";
             // 
             // label3
             // 

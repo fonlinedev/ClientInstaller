@@ -28,32 +28,6 @@ namespace ClientInstaller
             return File.Exists(masterPath) && File.Exists(critterPath);
         }
 
-        private static string? FindFallout1FromRegistry()
-        {
-            string[] registryKeys =
-            {
-                @"SOFTWARE\WOW6432Node\Interplay\Fallout",
-                @"SOFTWARE\Interplay\Fallout"
-            };
-
-            foreach (string regKey in registryKeys)
-            {
-                using RegistryKey? key = Registry.LocalMachine.OpenSubKey(regKey);
-                if (key == null)
-                {
-                    continue;
-                }
-
-                string? rawPath = (key.GetValue("Installed Path") ?? key.GetValue("Path"))?.ToString();
-                if (!string.IsNullOrWhiteSpace(rawPath) && HasMasterAndCritterDat(rawPath))
-                {
-                    return rawPath;
-                }
-            }
-
-            return null;
-        }
-
         private static string? FindFallout2FromRegistry()
         {
             string[] registryKeys =
@@ -80,42 +54,30 @@ namespace ClientInstaller
             return null;
         }
 
-        private static string? FindFallout1DefaultPath()
-        {
-            string[] paths =
-            {
-                @"C:\Program Files (x86)\Steam\steamapps\common\Fallout",
-                @"C:\Program Files\Steam\steamapps\common\Fallout",
-                @"C:\GOG Games\Fallout",
-                @"C:\Program Files (x86)\GOG Galaxy\Games\Fallout"
-            };
-
-            return paths.FirstOrDefault(HasMasterAndCritterDat);
-        }
-
         private static string? FindFallout2DefaultPath()
         {
             string[] paths =
             {
                 @"C:\Program Files (x86)\Steam\steamapps\common\Fallout 2",
-                @"C:\Program Files\Steam\steamapps\common\Fallout 2",
+                @"C:\Program Files\Steam\steamapps\common\Fallout 2",                
                 @"C:\GOG Games\Fallout 2",
-                @"C:\Program Files (x86)\GOG Galaxy\Games\Fallout 2"
+                @"C:\Program Files (x86)\GOG Galaxy\Games\Fallout 2",
+                @"C:\Interplay\Fallout2"                
             };
 
             return paths.FirstOrDefault(HasMasterAndCritterDat);
         }
 
-        private static string? PromptForGameFolder(string gameTitle, string? initialPath)
+        private static string? PromptForFallout2Folder(string? initialPath)
         {
             MessageBox.Show(
-                $"{gameTitle} could not be automatically verified. Please select the {gameTitle} folder containing both 'master.dat' and 'critter.dat'.",
-                $"{gameTitle} Required",
+                "Original Fallout 2 could not be automatically detected. Please select your Fallout 2 folder containing both 'master.dat' and 'critter.dat'.",
+                "Fallout 2 Files Required",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
             using FolderBrowserDialog dialog = new FolderBrowserDialog();
-            dialog.Description = $"Select {gameTitle} folder (must contain master.dat and critter.dat):";
+            dialog.Description = "Select your Fallout 2 folder (must contain master.dat and critter.dat):";
 
             if (!string.IsNullOrWhiteSpace(initialPath) && Directory.Exists(initialPath))
             {
@@ -131,8 +93,8 @@ namespace ClientInstaller
             if (!HasMasterAndCritterDat(selected))
             {
                 MessageBox.Show(
-                    $"'{selected}' does not contain both 'master.dat' and 'critter.dat'. Both Fallout 1 and Fallout 2 are required.",
-                    $"Invalid {gameTitle} Folder",
+                    $"'{selected}' does not contain both 'master.dat' and 'critter.dat'. Extraction cannot proceed without original Fallout 2 files.",
+                    "Missing Fallout 2 Files",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 return null;
@@ -141,41 +103,15 @@ namespace ClientInstaller
             return selected;
         }
 
-        private static void WriteDataFiles2239Cfg(string targetDirectory, string fallout1Path, string fallout2Path)
-        {
-            Directory.CreateDirectory(targetDirectory);
-            string cfgPath = Path.Combine(targetDirectory, "DataFiles2238.cfg");
-
-            string[] lines =
-            {
-                fallout1Path.Trim(),
-                fallout2Path.Trim()
-            };
-
-            File.WriteAllLines(cfgPath, lines);
-        }
-
         private void button1_Click(object sender, EventArgs e)
         {
             button1.Enabled = false;
 
-            // 1. Resolve and validate Fallout 1 (required)
-            string? fallout1Path = FindFallout1FromRegistry() ?? FindFallout1DefaultPath();
-            if (fallout1Path == null)
-            {
-                fallout1Path = PromptForGameFolder("Fallout 1", @"C:\Program Files (x86)\Steam\steamapps\common\Fallout");
-                if (fallout1Path == null)
-                {
-                    button1.Enabled = true;
-                    return;
-                }
-            }
-
-            // 2. Resolve and validate Fallout 2 (required)
+            // 1. Locate and validate original Fallout 2 folder (master.dat + critter.dat)
             string? fallout2Path = FindFallout2FromRegistry() ?? FindFallout2DefaultPath();
             if (fallout2Path == null)
             {
-                fallout2Path = PromptForGameFolder("Fallout 2", @"C:\Program Files (x86)\Steam\steamapps\common\Fallout 2");
+                fallout2Path = PromptForFallout2Folder(@"C:\Program Files (x86)\Steam\steamapps\common\Fallout 2");
                 if (fallout2Path == null)
                 {
                     button1.Enabled = true;
@@ -183,19 +119,19 @@ namespace ClientInstaller
                 }
             }
 
-            // Final safeguard: both game paths must be present and valid
-            if (!HasMasterAndCritterDat(fallout1Path) || !HasMasterAndCritterDat(fallout2Path))
+            // Hard safeguard: do not allow extraction if master.dat or critter.dat is missing
+            if (!HasMasterAndCritterDat(fallout2Path))
             {
                 MessageBox.Show(
-                    "Both Fallout 1 and Fallout 2 folders containing 'master.dat' and 'critter.dat' are required.",
-                    "Missing Game Files",
+                    "Both 'master.dat' and 'critter.dat' from original Fallout 2 are required before extracting client files.",
+                    "Missing Required Files",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 button1.Enabled = true;
                 return;
             }
 
-            // 3. Select target installation directory
+            // 2. Select target installation directory
             using FolderBrowserDialog targetDialog = new FolderBrowserDialog();
             targetDialog.Description = "Select the folder where you want to install the client files.";
 
@@ -209,7 +145,24 @@ namespace ClientInstaller
 
             try
             {
-                // 4. Extract embedded payload.zip
+                Directory.CreateDirectory(targetDirectory);
+
+                // 3. Copy master.dat and critter.dat into the target client directory
+                label3.Text = "Copying master.dat...";
+                Application.DoEvents();
+                File.Copy(
+                    Path.Combine(fallout2Path, "master.dat"),
+                    Path.Combine(targetDirectory, "master.dat"),
+                    true);
+
+                label3.Text = "Copying critter.dat...";
+                Application.DoEvents();
+                File.Copy(
+                    Path.Combine(fallout2Path, "critter.dat"),
+                    Path.Combine(targetDirectory, "critter.dat"),
+                    true);
+
+                // 4. Extract embedded payload.zip into the same target directory
                 System.Reflection.Assembly assembly = System.Reflection.Assembly.GetExecutingAssembly();
                 string? resourceName = assembly.GetManifestResourceNames()
                     .FirstOrDefault(r => r.EndsWith("payload.zip", StringComparison.OrdinalIgnoreCase));
@@ -266,13 +219,9 @@ namespace ClientInstaller
                     return;
                 }
 
-                // 5. Write datafiles2239.cfg with both Fallout 1 and Fallout 2 paths
-                label3.Text = "Writing datafiles2239.cfg...";
-                WriteDataFiles2239Cfg(targetDirectory, fallout1Path, fallout2Path);
-
                 label3.Text = "Completed.";
                 MessageBox.Show(
-                    "Installation completed successfully! Both Fallout 1 and Fallout 2 paths were written to 'datafiles2239.cfg'.",
+                    "Installation completed successfully! 'master.dat', 'critter.dat', and all client files are ready.",
                     "Success",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -282,11 +231,6 @@ namespace ClientInstaller
                 MessageBox.Show($"An error occurred during installation: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 button1.Enabled = true;
             }
-        }
-
-        private void label2_Click(object sender, EventArgs e)
-        {
-
         }
     }
 }
