@@ -59,16 +59,17 @@
             // 
             label2.AutoSize = true;
             label2.ForeColor = Color.Crimson;
-            label2.Location = new Point(467, 411);
+            label2.Location = new Point(333, 411);
             label2.Name = "label2";
-            label2.Size = new Size(321, 30);
+            label2.Size = new Size(443, 30);
             label2.TabIndex = 4;
-            label2.Text = "Requires Fallout.dat not included.";
+            label2.Text = "Requires Fallout1 and 2 installed, not included.";
+            label2.Click += label2_Click;
             // 
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new Point(521, 88);
+            label3.Location = new Point(419, 85);
             label3.Name = "label3";
             label3.Size = new Size(169, 30);
             label3.TabIndex = 5;
